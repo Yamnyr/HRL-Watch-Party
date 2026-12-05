@@ -18,6 +18,7 @@ Aucun service tiers n'est nécessaire : le serveur tourne sur le PC de l'hôte, 
 - [Utilisation](#utilisation)
 - [Accès depuis Internet](#accès-depuis-internet)
 - [Qualité et bande passante](#qualité-et-bande-passante)
+- [Films HDR](#films-hdr)
 - [Synchronisation et gestion des coupures](#synchronisation-et-gestion-des-coupures)
 - [Dépannage](#dépannage)
 - [Structure du projet](#structure-du-projet)
@@ -36,6 +37,7 @@ Aucun service tiers n'est nécessaire : le serveur tourne sur le PC de l'hôte, 
 - Lecture possible dès les premières secondes converties, sans attendre la fin de la préparation.
 - Cache des conversions : relancer un film déjà préparé est instantané.
 - Encodage matériel sur GPU AMD, NVIDIA ou Intel.
+- Films HDR (HDR10, HLG, Dolby Vision) convertis automatiquement en SDR (tone mapping), pour des couleurs correctes sur tous les écrans.
 
 **Salles**
 - Création d'une salle en un clic, invitation par lien.
@@ -67,7 +69,8 @@ PC de l'hôte                                               Navigateurs des part
 2. **Conversion.** `ffmpeg` produit un flux HLS (segments de 4 secondes) :
    - **vidéo** : copiée telle quelle si elle est déjà en H.264 8 bits (qualité Source), sinon ré-encodée en H.264 ;
    - **audio** : chaque piste devient un flux AAC stéréo séparé, que le lecteur peut changer à la volée ;
-   - **sous-titres** : chaque piste texte est convertie en fichier WebVTT.
+   - **sous-titres** : chaque piste texte est convertie en fichier WebVTT ;
+   - **HDR** : si le film est en HDR, la luminosité et les couleurs sont converties en SDR pendant le ré-encodage (voir [Films HDR](#films-hdr)).
 3. **Diffusion.** Les participants téléchargent les segments depuis le serveur via `hls.js`.
 4. **Synchronisation.** Un WebSocket relaie les actions (lecture, pause, déplacement) et le serveur garde l'état de référence de chaque salle.
 
@@ -134,6 +137,7 @@ Variables avancées, à définir si besoin :
 |---|---|---|
 | `CACHE_DIR` | `./cache` | Emplacement des flux convertis. Peut être supprimé à tout moment, serveur arrêté |
 | `BIND` | `0.0.0.0` | Interface d'écoute. Passe automatiquement à `127.0.0.1` en mode Internet |
+| `TONEMAP` | `auto` | Conversion HDR vers SDR : `auto` (libplacebo, sinon zscale), `libplacebo`, `zscale` ou `none` |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Chemins des exécutables s'ils ne sont pas dans le PATH |
 
 ---
@@ -260,6 +264,42 @@ Recommandations :
 
 ---
 
+## Films HDR
+
+Un film HDR (HDR10, HLG, Dolby Vision) ne code pas la lumière comme un film classique : il utilise une autre courbe de luminosité (PQ ou HLG au lieu du gamma BT.709), une palette de couleurs plus large (BT.2020) et 10 bits par composante. Lu tel quel comme du SDR, il donne une image grise, peu contrastée, aux couleurs délavées.
+
+Le serveur repère les films HDR à l'analyse et applique automatiquement un **tone mapping** pendant le ré-encodage :
+
+1. la luminosité est convertie en valeurs linéaires ;
+2. les hautes lumières sont compressées dans la plage SDR sans écraser les détails ;
+3. la palette BT.2020 est convertie en BT.709 ;
+4. la sortie est étiquetée BT.709, pour que tous les navigateurs l'affichent de la même façon.
+
+Deux filtres ffmpeg peuvent le faire. Le serveur teste au premier film HDR lequel fonctionne sur la machine :
+
+| Filtre | Où il tourne | Qualité |
+|---|---|---|
+| `libplacebo` | GPU (Vulkan) | La meilleure, avec une courbe adaptée à chaque scène et la lecture des métadonnées Dolby Vision |
+| `zscale` + `tonemap` | Processeur | Très bonne, courbe Hable. Plus lent, mais suffisant en 1080p |
+
+Le filtre retenu s'affiche au démarrage dans la fenêtre du serveur, et le titre de la salle indique par exemple « HDR10 → SDR ».
+
+Pour savoir si un fichier est HDR :
+
+```powershell
+ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt,color_transfer,color_primaries -of default=nw=1 "chemin\du\film.mkv"
+```
+
+`color_transfer=smpte2084` indique du HDR10 ou du Dolby Vision, et `arib-std-b67` du HLG.
+
+Pour voir quels filtres ton ffmpeg propose :
+
+```powershell
+ffmpeg -hide_banner -filters | findstr "placebo tonemap zscale"
+```
+
+---
+
 ## Synchronisation et gestion des coupures
 
 - **Horloge.** Le serveur garde l'état de référence de chaque salle (lecture ou pause, position, horodatage). Chaque client mesure le décalage entre son horloge et celle du serveur.
@@ -283,6 +323,7 @@ Recommandations :
 | `[duckdns] échec de la mise à jour` | Le domaine ou le token dans `config.bat` est incorrect |
 | La lecture bloque souvent pour tout le monde | Débit de l'hôte insuffisant : passe en 1080p ou 720p, branche le PC en Ethernet, et regarde les indicateurs de connexion dans la liste des spectateurs |
 | Un sous-titre est grisé « Format image, non supporté » | Sous-titres PGS ou VobSub (issus de Blu-ray ou de DVD), non pris en charge |
+| Film HDR toujours gris ou terne | Regarde la ligne « Tone mapping HDR -> SDR » dans la fenêtre du serveur. Si elle indique « indisponible », installe une version complète de ffmpeg (`winget install Gyan.FFmpeg`). Si le film avait été préparé avant la correction, supprime le dossier `cache` pour forcer une nouvelle conversion |
 | Erreur dans la fenêtre du serveur avec `h264_amf` | Pilote GPU trop ancien ou ffmpeg sans AMF : mets `ENCODER=libx264` dans `config.bat` |
 
 ---
@@ -314,7 +355,8 @@ HRL-Watch-Party/
 
 ## Limites connues
 
-- **Films HDR ré-encodés :** ils passent en SDR sans adaptation des couleurs, qui peuvent paraître ternes.
+- **Dolby Vision profil 5** (sans couche HDR10, fréquent sur les sorties web) : couleurs correctes seulement avec libplacebo. Avec zscale, l'image peut tirer vers le vert ou le violet.
+- **Pas de HDR natif :** les films HDR sont toujours convertis en SDR, même pour les spectateurs qui ont un écran HDR.
 - **Sous-titres ASS :** leur mise en forme (polices, positions, karaoké) est simplifiée en WebVTT.
 - **Sous-titres image** (PGS, VobSub) : non pris en charge.
 - **Salles en mémoire :** si le serveur redémarre, il faut recréer la salle. Le cache des conversions est conservé.
@@ -327,4 +369,4 @@ HRL-Watch-Party/
 - **Qualité adaptative :** plusieurs qualités préparées en parallèle, avec bascule automatique selon la connexion de chaque participant.
 - **Démarrage différé :** option « ne pas lancer la lecture avant d'avoir X minutes de conversion d'avance ».
 - **Sous-titres :** prise en charge des sous-titres image (incrustation) et décalage réglable par spectateur.
-- **HDR :** adaptation des couleurs vers SDR lors du ré-encodage.
+- **HDR natif :** flux HDR optionnel pour les spectateurs équipés d'un écran et d'un navigateur compatibles.

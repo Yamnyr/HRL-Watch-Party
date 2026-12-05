@@ -202,7 +202,8 @@
       renderLangMenu();
       const res = j.video ? ` · ${j.video.width}×${j.video.height}` : '';
       $('#title').innerHTML = '';
-      $('#title').append(el('b', {}, j.title), ` — ${j.profile}${res}${j.mode === 'copy' ? ' · sans perte' : ''}`);
+      const hdr = j.video && j.video.hdr ? (j.tonemap ? ` · ${j.video.hdr} → SDR` : ` · ${j.video.hdr} (couleurs non converties)`) : '';
+      $('#title').append(el('b', {}, j.title), ` — ${j.profile}${res}${j.mode === 'copy' ? ' · sans perte' : ''}${hdr}`);
       document.title = `${j.title} · WatchParty`;
     } else if (subsBefore !== j.subs.map((s) => s.ready).join()) {
       // Une piste vient d'être extraite : on l'active si c'est la langue préférée
