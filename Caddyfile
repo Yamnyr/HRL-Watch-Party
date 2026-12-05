@@ -1,0 +1,6 @@
+# Reverse proxy HTTPS devant WatchParty.
+# Le certificat Let's Encrypt est obtenu et renouvelé automatiquement.
+# Les variables viennent de start.bat.
+{$WP_DOMAIN} {
+	reverse_proxy 127.0.0.1:{$PORT:3000}
+}

@@ -1,0 +1,5 @@
+node_modules/
+cache/
+media/
+config.bat
+*.log

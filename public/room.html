@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Salle · WatchParty</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a78bfa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12.296 3.464 3.02 3.956'/%3E%3Cpath d='M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z'/%3E%3Cpath d='M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3Cpath d='m6.18 5.276 3.1 3.899'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="room">
+    <div class="topbar">
+      <a class="brand" href="/"><i data-icon="Clapperboard"></i> Watch<span>Party</span></a>
+      <div class="title" id="title">Connexion…</div>
+      <button class="btn" id="invite"><i data-icon="Link"></i> Inviter</button>
+    </div>
+
+    <div class="layout">
+      <div class="stage" id="stage">
+        <video id="video" playsinline crossorigin="anonymous"></video>
+        <div class="reactions" id="reactions"></div>
+        <div class="flash" id="flash"></div>
+
+        <div class="overlay" id="overlay">
+          <div class="spinner"></div>
+          <div class="big" id="ovText">Connexion…</div>
+          <div class="bar hidden" id="ovBar"><div></div></div>
+          <div class="muted" id="ovSub"></div>
+        </div>
+
+        <div class="overlay hidden" id="unlock">
+          <div class="big">La lecture a démarré</div>
+          <button class="btn primary" id="unlockBtn"><i data-icon="Play"></i> Cliquer pour rejoindre la lecture</button>
+        </div>
+
+        <div class="controls" id="controls">
+          <div class="seek" id="seek">
+            <div class="track"><div class="avail" id="avail"></div><div class="buf" id="buf"></div><div class="prog" id="prog"></div></div>
+            <div class="knob" id="knob"></div>
+            <div class="hover-t hidden" id="hoverT"></div>
+          </div>
+          <div class="ctl-row">
+            <button class="ic" id="playBtn" title="Lecture / pause (Espace)"><i data-icon="Play"></i></button>
+            <button class="ic" id="back10" title="-10 s (←)"><i data-icon="RotateCcw"></i></button>
+            <button class="ic" id="fwd10" title="+10 s (→)"><i data-icon="RotateCw"></i></button>
+            <button class="ic" id="muteBtn" title="Muet (M)"><i data-icon="Volume2"></i></button>
+            <input type="range" class="vol" id="vol" min="0" max="1" step="0.02" value="1" />
+            <span class="time" id="time">0:00 / 0:00</span>
+            <span class="spacer"></span>
+            <button class="ic cc hidden" id="ccBtn" title="Sous-titres (C)"><i data-icon="Captions"></i></button>
+            <div class="menu-anchor hidden" id="langAnchor">
+              <button class="ic" id="langBtn" title="Audio et sous-titres" aria-haspopup="true" aria-expanded="false"><i data-icon="Languages"></i></button>
+              <div class="pop hidden" id="langPop" role="menu">
+                <div class="pop-cols">
+                  <div class="pop-col" id="audioCol">
+                    <div class="pop-h"><i data-icon="AudioLines" data-size="14"></i> Audio</div>
+                    <div class="pop-list" id="audioList"></div>
+                  </div>
+                  <div class="pop-col" id="subCol">
+                    <div class="pop-h"><i data-icon="Captions" data-size="14"></i> Sous-titres</div>
+                    <div class="pop-list" id="subList"></div>
+                  </div>
+                </div>
+                <div class="pop-foot" id="subFoot">
+                  <span>Taille des sous-titres</span>
+                  <div class="seg" id="subSize">
+                    <button type="button" data-v="s" title="Petits">A</button>
+                    <button type="button" data-v="m" title="Moyens">A</button>
+                    <button type="button" data-v="l" title="Grands">A</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button class="ic" id="fsBtn" title="Plein écran (F)"><i data-icon="Maximize"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <section>
+          <h3><span class="h-ic"><i data-icon="Users"></i> Spectateurs</span> <span id="count"></span></h3>
+          <ul class="members" id="members"></ul>
+        </section>
+        <section class="hidden" id="hostTools">
+          <h3><span class="h-ic"><i data-icon="Crown"></i> Hôte</span></h3>
+          <div class="host-tools">
+            <label>Contrôle de la lecture
+              <select id="controlMode" style="width:auto;margin-left:auto">
+                <option value="everyone">Tout le monde</option>
+                <option value="host">Hôte seulement</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="autoWait" /> Pause auto si quelqu'un charge</label>
+            <button class="btn" id="changeFile"><i data-icon="Film"></i> Changer de film</button>
+          </div>
+        </section>
+        <section class="chat">
+          <h3><span class="h-ic"><i data-icon="MessageSquare"></i> Chat</span></h3>
+          <div class="msgs" id="msgs"></div>
+          <div class="emojis" id="emojis"></div>
+          <form id="chatForm">
+            <input type="text" id="chatInput" placeholder="Message…" maxlength="500" autocomplete="off" />
+            <button class="btn" title="Envoyer"><i data-icon="SendHorizontal"></i></button>
+          </form>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="joinModal">
+    <form class="card" id="joinForm">
+      <h2>Rejoindre la salle</h2>
+      <p class="muted" id="joinInfo">Choisis un pseudo pour que les autres te reconnaissent.</p>
+      <div class="row">
+        <input type="text" id="joinName" placeholder="Ton pseudo" maxlength="24" required />
+        <button class="btn primary">Entrer</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal hidden" id="fileModal">
+    <div class="card wide">
+      <h2>Changer de film</h2>
+      <div class="row">
+        <input type="search" id="fSearch" placeholder="Rechercher…" />
+        <select id="fProfile" style="width:auto"></select>
+      </div>
+      <div class="files" id="fFiles"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:14px">
+        <button class="btn" id="fCancel">Annuler</button>
+        <button class="btn primary" id="fLoad" disabled>Lancer pour tout le monde</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="pwModal">
+    <form class="card" id="pwForm">
+      <h2>Mot de passe hôte</h2>
+      <div class="row">
+        <input type="password" id="pw" placeholder="Mot de passe" />
+        <button class="btn primary">Valider</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/vendor/hls/hls.min.js"></script>
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/common.js"></script>
+  <script src="/room.js"></script>
+</body>
+</html>

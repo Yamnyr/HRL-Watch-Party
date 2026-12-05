@@ -1,0 +1,17 @@
+{
+  "name": "hrl-watch-party",
+  "version": "1.0.0",
+  "description": "Watch party auto-hébergée : MKV multi-pistes, salles synchronisées, sous-titres",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "hls.js": "^1.7.4",
+    "ws": "^8.18.0"
+  }
+}
